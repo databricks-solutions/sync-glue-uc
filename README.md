@@ -36,6 +36,7 @@ databricks bundle deploy --target dev --profile <your-profile>
 
 # 4. Run the sync job
 databricks bundle run <job-name> --target dev --profile <your-profile>
+```
 
 ## How to get help
 
