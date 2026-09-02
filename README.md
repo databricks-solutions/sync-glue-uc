@@ -1,4 +1,4 @@
-# sync-glue-uc
+# Bi-Directional Metastores Synchronisation between AWS Glue and Databricks Unity Catalog
 
 Bi-directional synchronization of external tables between the AWS Glue Data Catalog and Databricks Unity Catalog.
 
