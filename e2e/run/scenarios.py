@@ -31,7 +31,7 @@ def rule_on():
 
 # Glue fixtures: database -> what it exercises
 DBS = {"orders_raw": "default catalog + suffix strip",
-       "sbx_trips_curated": "prefix rule with strip_prefix + suffix strip",
+       "sbx_shipments_curated": "prefix rule with strip_prefix + suffix strip",
        "sbx_shared_raw": "schema override (catalog + rename)",
        "reports_curated": "view over another database",
        "scratch_tmp": "excluded (EventBridge + config)",
@@ -169,7 +169,7 @@ w(spark.range(50).selectExpr("cast(id as int) id", "concat('e', id) as kind"), "
 spark.sql(f"CREATE TABLE IF NOT EXISTS hive_metastore.orders_raw.legacy_pq (id INT, v STRING) PARTITIONED BY (dt STRING) STORED AS PARQUET LOCATION 's3://{{B}}/glue/orders_raw/legacy_pq'")
 spark.sql("INSERT INTO hive_metastore.orders_raw.legacy_pq PARTITION (dt='2026-11-01') VALUES (1,'a'),(2,'b')")
 spark.sql("INSERT INTO hive_metastore.orders_raw.legacy_pq PARTITION (dt='2026-11-02') VALUES (3,'c')")
-w(spark.range(10).selectExpr("cast(id as int) trip_id", "cast(id as double) km"), "delta", "sbx_trips_curated.trips")
+w(spark.range(10).selectExpr("cast(id as int) shipment_id", "cast(id as double) weight_kg"), "delta", "sbx_shipments_curated.shipments")
 w(spark.range(5).selectExpr("cast(id as int) id", "concat('d', id) as name"), "delta", "sbx_shared_raw.shared_dim")
 spark.sql("USE hive_metastore.orders_raw")
 spark.sql("CREATE OR REPLACE VIEW hive_metastore.reports_curated.v_big_orders AS SELECT id, amount FROM orders WHERE amount > 100")
@@ -197,7 +197,7 @@ w(spark.range(5).selectExpr("cast(id as int) id"), "delta", "finance_bkp.ledger_
 
 
 EXPECT_EVENTS = {("orders_raw", "orders"): 100, ("orders_raw", "events_pq"): 50, ("orders_raw", "legacy_pq"): 3,
-                 ("orders_raw", "web-orders"): 50, ("sbx_trips_curated", "trips"): 10,
+                 ("orders_raw", "web-orders"): 50, ("sbx_shipments_curated", "shipments"): 10,
                  ("sbx_shared_raw", "shared_dim"): 5, ("reports_curated", "v_big_orders"): 49}
 
 
@@ -251,16 +251,16 @@ def g2u_events_live():
     """Individual Glue changes after seeding: create, add column, drop, drop+recreate, oversized event."""
     R = {}
     t = time.time()
-    py(f'spark.range(7).selectExpr("cast(id as int) id").write.format("delta").option("path","s3://{B}/glue/sbx_trips_curated/live_delta").saveAsTable("hive_metastore.sbx_trips_curated.live_delta")')
-    ok, _ = wait_for(lambda: uc_table(uc("sbx_trips_curated", "live_delta")).get("name"), timeout=900, every=5)
-    R["create_delta"] = {"ok": bool(ok), "latency_s": round(time.time() - t, 1), "rows": count(uc("sbx_trips_curated", "live_delta"))}
+    py(f'spark.range(7).selectExpr("cast(id as int) id").write.format("delta").option("path","s3://{B}/glue/sbx_shipments_curated/live_delta").saveAsTable("hive_metastore.sbx_shipments_curated.live_delta")')
+    ok, _ = wait_for(lambda: uc_table(uc("sbx_shipments_curated", "live_delta")).get("name"), timeout=900, every=5)
+    R["create_delta"] = {"ok": bool(ok), "latency_s": round(time.time() - t, 1), "rows": count(uc("sbx_shipments_curated", "live_delta"))}
     t = time.time()
     py('spark.sql("ALTER TABLE hive_metastore.orders_raw.legacy_pq ADD COLUMNS (note STRING)")')
     ok, _ = wait_for(lambda: "note" in cols(uc("orders_raw", "legacy_pq")), timeout=900, every=5)
     R["add_column"] = {"ok": bool(ok), "latency_s": round(time.time() - t, 1), "cols": cols(uc("orders_raw", "legacy_pq"))}
     t = time.time()
-    py('spark.sql("DROP TABLE hive_metastore.sbx_trips_curated.live_delta")')
-    ok, _ = wait_for(lambda: uc_table(uc("sbx_trips_curated", "live_delta")).get("_http_error") == 404, timeout=900, every=5)
+    py('spark.sql("DROP TABLE hive_metastore.sbx_shipments_curated.live_delta")')
+    ok, _ = wait_for(lambda: uc_table(uc("sbx_shipments_curated", "live_delta")).get("_http_error") == 404, timeout=900, every=5)
     R["drop"] = {"ok": bool(ok), "latency_s": round(time.time() - t, 1)}
     py(f'spark.range(3).selectExpr("cast(id as int) id").write.format("delta").option("path","s3://{B}/glue/orders_raw/flip").saveAsTable("hive_metastore.orders_raw.flip")')
     wait_for(lambda: uc_table(uc("orders_raw", "flip")).get("name"), timeout=900, every=5)
@@ -287,7 +287,7 @@ def u2g():
     run_bundle_job("uc_to_glue_sync", {**U2G_BASE, "max_iterations": "1"})   # baseline snapshot
     t0 = int(time.time() * 1000)
     sql(f"ALTER TABLE {q(uc('orders_raw', 'events_pq'))} ADD COLUMNS (channel STRING)")
-    sql(f"ALTER TABLE {q(uc('sbx_trips_curated', 'trips'))} ADD COLUMNS (city STRING)")
+    sql(f"ALTER TABLE {q(uc('sbx_shipments_curated', 'shipments'))} ADD COLUMNS (city STRING)")
     tgt = uc("orders_raw", "uc_born")
     sql(f"CREATE TABLE {q(tgt)} (id INT, label STRING) USING PARQUET LOCATION 's3://{B}/glue/orders_raw/uc_born'")
     sql(f"INSERT INTO {q(tgt)} VALUES (1, 'x'), (2, 'y')")
@@ -298,7 +298,7 @@ def u2g():
         except glue.exceptions.EntityNotFoundException:
             return None
     ok1, s1 = wait_for(lambda: "channel" in (glue_cols("orders_raw", "events_pq") or []), timeout=600, every=10)
-    ok2, s2 = wait_for(lambda: "city" in (glue_cols("sbx_trips_curated", "trips") or []), timeout=600, every=10)
+    ok2, s2 = wait_for(lambda: "city" in (glue_cols("sbx_shipments_curated", "shipments") or []), timeout=600, every=10)
     ok3, s3 = wait_for(lambda: glue_cols("orders_raw", "uc_born") is not None, timeout=900, every=15)
     glue_read = py('print(spark.table("hive_metastore.orders_raw.uc_born").count())') if ok3 else None
     time.sleep(120)   # would any of these Glue writes echo back to UC?
@@ -309,7 +309,7 @@ def u2g():
                    "glue_col_added_core": bool(ok1), "glue_col_added_sbx_strip_prefix": bool(ok2),
                    "uc_created_table_in_glue": bool(ok3), "glue_reads_uc_created": glue_read,
                    "events_pq_glue_cols": glue_cols("orders_raw", "events_pq"),
-                   "trips_glue_cols": glue_cols("sbx_trips_curated", "trips"),
+                   "shipments_glue_cols": glue_cols("sbx_shipments_curated", "shipments"),
                    "handler_echo_lines": echo, "executor_lines_after": len(ex), "dlq": dlq_depths(),
                    "publish_summary": [l for l in r["log_tail"].splitlines() if "publish" in l.lower() or "in_sync" in l.lower()][-8:]})
     r2 = run_bundle_job("uc_to_glue_sync", {**U2G_BASE, "max_iterations": "2"})
@@ -378,7 +378,7 @@ def scale(n=500, burst=200):
 def sync_mode():
     """Is SYNC TABLE still blocked on a workspace without legacy DBFS? Dry run on the Glue-backed cluster, into a
     schema where the table doesn't exist yet (SYNC needs identical source and target table names)."""
-    tgt = f"`{MAP.target_catalog('sbx_trips_curated')}`.`{MAP.target_schema('sbx_trips_curated')}`.`events_pq`"
+    tgt = f"`{MAP.target_catalog('sbx_shipments_curated')}`.`{MAP.target_schema('sbx_shipments_curated')}`.`events_pq`"
     out = py(f'''r = spark.sql("SYNC TABLE {tgt} AS EXTERNAL FROM hive_metastore.orders_raw.events_pq DRY RUN").collect()
 print([(x.status_code, (x.description or "")[:200]) for x in r])''')
     record("sync_mode_probe", {"statement": f"SYNC TABLE {tgt} AS EXTERNAL FROM hive_metastore.orders_raw.events_pq DRY RUN",

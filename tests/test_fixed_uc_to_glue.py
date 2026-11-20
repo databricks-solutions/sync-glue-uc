@@ -228,7 +228,7 @@ def test_strip_prefix_rule_both_directions():
     from uc_glue_sync_common.config import SyncConfig
     from uc_glue_sync_common.mapping import NameMapper
     keep = NameMapper(SyncConfig.load({"default_catalog": "main", "catalog_rules": [{"glue_schema_prefix": "dev_", "catalog": "dev"}], "strip_schema_suffixes": ["_spark"]}))
-    assert (keep.target_catalog("dev_trips_spark"), keep.target_schema("dev_trips_spark")) == ("dev", "dev_trips")   # original behaviour
+    assert (keep.target_catalog("dev_orders_spark"), keep.target_schema("dev_orders_spark")) == ("dev", "dev_orders")   # original behaviour
     strip = NameMapper(SyncConfig.load(CFG))
     assert (strip.target_catalog("sbx_events_raw"), strip.target_schema("sbx_events_raw")) == ("acme_sbx", "events")
     assert strip.target_schema("sbx_") == "sbx_"                                  # never strips to an empty name
@@ -292,18 +292,18 @@ def test_exec_creates_missing_uc_schema_then_retries(aws):
     """A missed CreateDatabase event must not leave the database unsyncable: on SCHEMA_NOT_FOUND the executor
     creates the schema from the Glue database and retries the CREATE TABLE once."""
     m, c = exec_mod()
-    aws.glue.create_database(DatabaseInput={"Name": "sbx_trips_raw", "LocationUri": "s3://b/glue/sbx_trips_raw"})
+    aws.glue.create_database(DatabaseInput={"Name": "sbx_shipments_raw", "LocationUri": "s3://b/glue/sbx_shipments_raw"})
     calls = {"n": 0}
     real = m.run_on_warehouse
     def flaky(query, tags):
         if query.startswith("CREATE TABLE") and calls["n"] == 0:
             calls["n"] += 1
-            raise RuntimeError("StatementState.FAILED: [SCHEMA_NOT_FOUND] The schema `sbx`.`trips` cannot be found")
+            raise RuntimeError("StatementState.FAILED: [SCHEMA_NOT_FOUND] The schema `sbx`.`shipments` cannot be found")
         return real(query, tags)
     m.run_on_warehouse = flaky
-    body = json.dumps({"query": "CREATE TABLE IF NOT EXISTS `sbx`.`trips`.`t` USING DELTA LOCATION 's3://b/t'", "tags": {},
-                       "target": ["sbx", "trips", "t"], "metadata": {"source_schema": "sbx_trips_raw", "source_table": "t"}})
+    body = json.dumps({"query": "CREATE TABLE IF NOT EXISTS `sbx`.`shipments`.`t` USING DELTA LOCATION 's3://b/t'", "tags": {},
+                       "target": ["sbx", "shipments", "t"], "metadata": {"source_schema": "sbx_shipments_raw", "source_table": "t"}})
     assert m.lambda_handler(sqs_event(body), Ctx()) == {"batchItemFailures": []}
     ran = [w["statement"] for w in c.ws]
-    assert ran == ["CREATE SCHEMA IF NOT EXISTS `sbx`.`trips` MANAGED LOCATION 's3://b/glue/sbx_trips_raw'",
-                   "CREATE TABLE IF NOT EXISTS `sbx`.`trips`.`t` USING DELTA LOCATION 's3://b/t'"]
+    assert ran == ["CREATE SCHEMA IF NOT EXISTS `sbx`.`shipments` MANAGED LOCATION 's3://b/glue/sbx_shipments_raw'",
+                   "CREATE TABLE IF NOT EXISTS `sbx`.`shipments`.`t` USING DELTA LOCATION 's3://b/t'"]

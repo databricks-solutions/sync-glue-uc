@@ -49,7 +49,7 @@
   "glue_to_uc_mode": "register",
   "lakeformation_databases": [
     "orders_raw",
-    "sbx_trips_curated",
+    "sbx_shipments_curated",
     "sbx_shared_raw",
     "reports_curated",
     "finance_bkp",

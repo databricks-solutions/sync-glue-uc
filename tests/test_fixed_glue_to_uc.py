@@ -120,7 +120,7 @@ def test_initial_sync_end_to_end(aws):
     m = load("initsync_fixed", "glue-uc/glue_unity_catalog_initial_sync/glue_unity_catalog_initial_sync/main.py")
     from uc_glue_sync_common.config import SyncConfig
     from uc_glue_sync_common.mapping import NameMapper
-    for db in ("customers", "payments_spark", "tmp_x", "dev_trips_spark"):
+    for db in ("customers", "payments_spark", "tmp_x", "dev_orders_spark"):
         aws.glue.create_database(DatabaseInput={"Name": db, "LocationUri": f"s3://b/{db}"})
         mk(aws, db, "t1")
     mk(aws, "customers", "legacy", serde={"SerializationLibrary": "org.apache.hadoop.hive.ql.io.parquet.serde.ParquetHiveSerDe"},
@@ -134,7 +134,7 @@ def test_initial_sync_end_to_end(aws):
     qs = sorted(x["query"] for x in msgs)
     print(json.dumps(s.stats), *qs, sep="\n")
     assert len(qs) == 4 and all(x["tags"]["source"] == "glue-uc-initial-sync" for x in msgs)
-    assert any("`dev`.`dev_trips`.`t1`" in x for x in qs) and any("`main`.`payments`.`t1`" in x for x in qs)
+    assert any("`dev`.`dev_orders`.`t1`" in x for x in qs) and any("`main`.`payments`.`t1`" in x for x in qs)
     assert not any("tmp_x" in x for x in qs) and not any("outside" in x for x in qs)
     p = aws.glue.get_table(DatabaseName="customers", Name="legacy")["Table"]["Parameters"]
     assert p["spark.sql.sources.schema.partCol.0"] == "dt"

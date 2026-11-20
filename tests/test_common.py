@@ -8,15 +8,15 @@ from uc_glue_sync_common.mapping import NameMapper
 from uc_glue_sync_common import hive_types as ht, glue_tables as gt, sql
 from uc_glue_sync_common.views import rewrite_view_sql, ViewRewriteError
 
-BOLT = SyncConfig.from_dict({
+EXAMPLE_CFG = SyncConfig.from_dict({
     "default_catalog": "main", "catalog_rules": [{"glue_schema_prefix": "dev_", "catalog": "dev"}],
     "strip_schema_suffixes": ["_spark"], "schema_overrides": {"dev_meta": {"catalog": "main"}},
     "exclude_glue_schemas": ["tmp", "tmp_*", "*_tmp", "test_*"], "include_tables": ["tmp_scratch.keep"]})
-M = NameMapper(BOLT)
+M = NameMapper(EXAMPLE_CFG)
 
 def test_forward_mapping():
-    assert M.schema_mapping("ride_hailing_spark") == ("main", "ride_hailing")
-    assert M.schema_mapping("dev_trips_spark") == ("dev", "dev_trips")
+    assert M.schema_mapping("web_analytics_spark") == ("main", "web_analytics")
+    assert M.schema_mapping("dev_orders_spark") == ("dev", "dev_orders")
     assert M.schema_mapping("dev_meta") == ("main", "dev_meta")
     for s in ("customers", "payments", "events", "audit", "marketing", "attempts"):
         assert M.schema_mapping(s) == ("main", s)

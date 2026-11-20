@@ -49,6 +49,12 @@ echoed back.
 
 ## Scope and limitations
 
+- **Intended use**: keeping Glue and Unity Catalog metadata consistent while workloads migrate from Glue to Unity
+  Catalog. It is a reference implementation that you deploy into, and operate in, your own AWS account and
+  Databricks workspace. It is not a Databricks product or managed service, and it does not copy or move data.
+- **Supported environment**: Databricks on AWS with Unity Catalog, AWS Glue Data Catalog (same region as the
+  metastore), Python 3.13 Lambda runtime (arm64), serverless Databricks jobs. Azure, GCP and non-Glue Hive
+  metastores are out of scope.
 - One AWS account and one Glue catalog per deployment. Cross-account catalogs and Lake Formation resource links are
   not supported (resource links are skipped).
 - Glue → UC uses `CREATE TABLE … LOCATION` (register mode, the default). The optional `SYNC TABLE` mode does not
@@ -60,6 +66,12 @@ echoed back.
 - Unit tests: `pip install -r requirements-dev.txt && cd tests && python -m pytest -q`
 - End to end on real AWS and Databricks: [e2e/README.md](e2e/README.md). The harness builds a throwaway environment
   from one inputs file, deploys this repository exactly as documented, and checks both directions, including scale.
+
+## Releases
+
+Releases are built only by CI: pushing a tag `vX.Y.Z` on `main` runs the tests, secret scan and dependency audit,
+then publishes a source archive with a SHA-256 checksum on the GitHub Releases page. Build the Lambda packages
+yourself with `scripts/build_lambdas.sh`; no pre-built binaries are distributed.
 
 ## Maintainers
 

@@ -20,3 +20,7 @@ For any issue with these assets, please open an issue on GitHub and the team wil
 | [databricks-sdk](https://github.com/databricks/databricks-sdk-py) | Apache-2.0 | Executor Lambda |
 | [sqlglot](https://github.com/tobymao/sqlglot) | MIT | View SQL rewriting |
 | [moto](https://github.com/getmoto/moto), [pytest](https://github.com/pytest-dev/pytest) | Apache-2.0, MIT | Tests only |
+
+No third-party code is vendored in this repository. `scripts/build_lambdas.sh` downloads the packages above and
+their transitive dependencies from PyPI when you build. Those transitive dependencies are under permissive licenses
+(MIT, MIT-0, BSD-2/3-Clause, Apache-2.0), except `certifi`, which is MPL-2.0 and used unmodified.

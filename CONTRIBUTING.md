@@ -22,6 +22,12 @@ terraform -chdir=terraform init -backend=false && terraform -chdir=terraform val
 - For changes to the Lambdas, jobs or Terraform, run the relevant `e2e/` scenarios against a sandbox and mention the
   results in the PR.
 
+## Releases
+
+Maintainers cut releases by tagging `main` with `vX.Y.Z` (semantic versioning). The `release` workflow builds the
+release in CI after the tests, secret scan and dependency audit pass. Do not upload release assets by hand.
+
 ## Security
 
-Do not open issues for vulnerabilities; see [SECURITY.md](SECURITY.md).
+Do not open issues for vulnerabilities; see [SECURITY.md](SECURITY.md). Every PR runs a gitleaks scan of the full
+history and a `pip-audit` of all Python dependencies, including what is packaged into each Lambda.
