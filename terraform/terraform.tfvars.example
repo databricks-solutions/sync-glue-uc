@@ -1,0 +1,24 @@
+aws_region                   = "eu-central-1"
+databricks_host              = "https://dbc-xxxx.cloud.databricks.com"
+databricks_sp_client_id      = "00000000-0000-0000-0000-000000000000"
+databricks_sp_client_secret  = "set-via-TF_VAR_databricks_sp_client_secret"
+databricks_warehouse_id      = "abcdef1234567890"
+databricks_cluster_http_path = "sql/protocolv1/o/1234567890123456/0101-000000-abcdefgh"
+sync_history_table           = "ops.glue_uc_sync.sync_query_history"
+excluded_glue_schemas        = ["tmp_*", "test_*"]
+sync_config = {
+  default_catalog       = "main"
+  catalog_rules         = [{ glue_schema_prefix = "dev_", catalog = "dev", strip_prefix = false }]
+  strip_schema_suffixes = ["_spark"]
+  schema_overrides      = { dev_meta = { catalog = "main" } }
+  exclude_glue_schemas  = ["tmp", "tmp_*", "*_tmp", "test_*"]
+  include_tables        = []
+}
+glue_to_uc_mode          = "register"   # "sync" only where SYNC TABLE works (legacy DBFS enabled)
+sql_queue_fifo           = false
+executor_max_concurrency = 10
+create_cloudtrail        = false        # true only if no trail logs management events in this region
+lakeformation_databases  = []           # list Glue databases if Lake Formation enforces permissions
+# second apply, after creating the UC service credential:
+# uc_service_credential_external_id = "<external id>"
+# uc_service_self_assume            = true

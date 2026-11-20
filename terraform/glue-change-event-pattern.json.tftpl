@@ -1,0 +1,37 @@
+{
+  "source": ["aws.glue"],
+  "detail-type": ["AWS API Call via CloudTrail"],
+  "detail": {
+    "eventSource": ["glue.amazonaws.com"],
+    "$or": [
+      {
+        "eventName": ["CreateDatabase", "UpdateDatabase"],
+        "requestParameters": {
+          "$or": [
+            { "databaseInput": { "name": [{ "anything-but": { "wildcard": ${excluded_schemas} } }] } },
+            { "name": [{ "anything-but": { "wildcard": ${excluded_schemas} } }] }
+          ]
+        }
+      },
+      {
+        "eventName": ["CreateTable", "UpdateTable", "DeleteTable", "BatchDeleteTable"],
+        "requestParameters": {
+          "$or": [
+            { "databaseName": [{ "anything-but": { "wildcard": ${excluded_schemas} } }] },
+            { "omitted": [true, "true"] }
+          ]
+        }
+      }
+    ],
+    "userIdentity": {
+      "sessionContext": {
+        "sessionIssuer": {
+          "$or": [
+            { "arn": [{ "anything-but": ${excluded_roles} }] },
+            { "arn": [{ "exists": false }] }
+          ]
+        }
+      }
+    }
+  }
+}
