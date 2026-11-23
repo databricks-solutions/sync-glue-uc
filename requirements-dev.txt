@@ -8,6 +8,6 @@ python-dateutil==2.9.0.post0
 PyYAML==6.0.3
 requests==2.34.2
 responses==0.26.3
-sqlglot==30.30.0
+sqlglot==30.33.0
 Werkzeug==3.1.9
 xmltodict==1.0.4
