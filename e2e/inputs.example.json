@@ -1,0 +1,64 @@
+{
+  "_comment": "Copy to e2e/inputs.json (gitignored) and fill in. Everything environment-specific lives here.",
+  "aws_profile": "<aws-cli-profile-for-a-sandbox-account>",
+  "aws_region": "<region, same as the Databricks metastore>",
+  "databricks_account_profile": "<databricks-cli-profile-for-the-account-console>",
+  "databricks_account_id": "<databricks-account-id>",
+  "metastore_id": "<unity-catalog-metastore-id-in-that-region>",
+  "admin_user": "<your-databricks-user-email>",
+  "name_prefix": "gsync-test",
+  "tags": {
+    "Owner": "<you>",
+    "Purpose": "sync-glue-uc-e2e"
+  },
+  "uc_catalogs": {
+    "primary": "gsync_core",
+    "secondary": "gsync_sbx"
+  },
+  "ops_schema": "gsync_core.sync_ops",
+  "sync_config": {
+    "default_catalog": "gsync_core",
+    "catalog_rules": [
+      {
+        "glue_schema_prefix": "sbx_",
+        "catalog": "gsync_sbx",
+        "strip_prefix": true
+      }
+    ],
+    "strip_schema_suffixes": [
+      "_raw",
+      "_curated"
+    ],
+    "schema_overrides": {
+      "sbx_shared_raw": {
+        "catalog": "gsync_core",
+        "schema": "shared"
+      }
+    },
+    "exclude_glue_schemas": [
+      "scratch_*",
+      "*_bkp"
+    ],
+    "include_tables": []
+  },
+  "excluded_glue_schemas_eventbridge": [
+    "scratch_*"
+  ],
+  "sql_queue_fifo": true,
+  "create_cloudtrail": false,
+  "glue_to_uc_mode": "register",
+  "lakeformation_databases": [
+    "orders_raw",
+    "sbx_shipments_curated",
+    "sbx_shared_raw",
+    "reports_curated",
+    "finance_bkp",
+    "archive_raw",
+    "scaleinit_raw",
+    "sbx_scaleburst_curated",
+    "late_raw"
+  ],
+  "warehouse_size": "Small",
+  "job_spark_version": "17.3.x-scala2.13",
+  "cluster_node_type": "m5d.xlarge"
+}

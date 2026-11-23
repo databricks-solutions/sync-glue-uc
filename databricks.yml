@@ -1,0 +1,94 @@
+# Databricks Asset Bundle for the Databricks-side jobs. Deploy: databricks bundle deploy -t prod
+bundle:
+  name: uc-glue-bi-dir-sync
+
+# Only the job entry points and the source packages are needed in the workspace.
+sync:
+  include: [jobs/**, src/**]
+  exclude: [build/**, e2e/**, tests/**, terraform/**, .github/**, "**/__pycache__/**", "**/*.tf", "**/*.zip"]
+
+variables:
+  aws_region: { description: Region of the Glue Data Catalog }
+  ops_schema: { description: "catalog.schema holding the sync's operational tables (sql/ddl.sql)" }
+  sync_config_json: { description: "Name-mapping rules: inline JSON, a {{secrets/scope/key}} reference, or a workspace file path holding the JSON" }
+  catalog_schemas: { description: 'UC scope for UC->Glue, e.g. {"main":"all","dev":"all"}' }
+  uc_service_credential: { description: UC SERVICE credential for Glue/SQS access (terraform output) }
+  columns_queue_url: { description: terraform output columns_queue_url }
+  sql_queue_url: { description: terraform output sql_queue_url }
+  query_history_warehouse_id: { description: Warehouse the executor Lambda uses (echo filter) }
+  uc_catalogs: { description: "Comma-separated UC catalogs the partition tracker watches (the catalogs in catalog_schemas)" }
+  glue_to_uc_mode:
+    description: "sync = SYNC TABLE on a Glue-backed cluster; register = CREATE TABLE ... LOCATION (needed where legacy DBFS is disabled)"
+    default: register
+  initial_sync_max_threads: { description: Parallel Glue databases scanned by the initial sync, default: "8" }
+  uc_to_glue_loop_seconds: { description: Seconds between UC->Glue scan passes, default: "60" }
+  tracker_loop_seconds: { description: Seconds between partition tracker passes, default: "300" }
+
+resources:
+  jobs:
+    uc_to_glue_sync:
+      name: uc-to-glue-sync
+      continuous: { pause_status: PAUSED }   # unpause after a dry run looks right
+      tasks:
+        - task_key: sync
+          environment_key: default
+          spark_python_task:
+            python_file: ./jobs/uc_to_glue_sync.py
+            parameters:
+              - --dry_run=true
+              - --aws_region=${var.aws_region}
+              - --catalog_schemas=${var.catalog_schemas}
+              - --sync_config_json=${var.sync_config_json}
+              - --uc_service_credential=${var.uc_service_credential}
+              - --sqs_queue_url=${var.columns_queue_url}
+              - --execute_sql_queue_url=${var.sql_queue_url}
+              - --query_history_warehouse_id=${var.query_history_warehouse_id}
+              - --sync_query_history_table=${var.ops_schema}.sync_query_history
+              - --ops_schema=${var.ops_schema}
+              - --glue_schema_mapping_table=${var.ops_schema}.glue_uc_schema_mapping
+              - --schema_change_snapshot_table=${var.ops_schema}.uc_schema_snapshots_store
+              - --schema_changes_log_table=${var.ops_schema}.uc_schema_changes_log_store
+              - --sqs_publish_results_table=${var.ops_schema}.uc_sqs_publish_results_store
+              - --loop_interval_seconds=${var.uc_to_glue_loop_seconds}
+      environments:
+        - environment_key: default
+          spec: { environment_version: "4", dependencies: [] }
+
+    glue_uc_initial_sync:
+      name: glue-uc-initial-sync
+      # Reads Glue through the AWS SDK with the UC service credential and only queries Unity Catalog with Spark,
+      # so it runs on serverless: no Glue instance profile or classic cluster needed.
+      tasks:
+        - task_key: initial_sync
+          environment_key: default
+          spark_python_task:
+            python_file: ./jobs/initial_sync.py
+            parameters: [--dry_run=true, "--aws_region=${var.aws_region}", "--queue_url=${var.sql_queue_url}",
+                         "--uc_service_credential=${var.uc_service_credential}",
+                         "--sync_config_json=${var.sync_config_json}", "--mode=${var.glue_to_uc_mode}",
+                         "--max_threads=${var.initial_sync_max_threads}"]
+      environments:
+        - environment_key: default
+          spec: { environment_version: "4", dependencies: ["sqlglot>=25"] }
+
+    uc_glue_partition_tracker:
+      name: uc-glue-partition-tracker
+      continuous: { pause_status: PAUSED }
+      tasks:
+        - task_key: tracker
+          environment_key: default
+          spark_python_task:
+            python_file: ./jobs/partition_tracker.py
+            parameters: [--dry_run=true, "--target_catalogs=${var.uc_catalogs}", "--mapping_table=${var.ops_schema}.glue_uc_schema_mapping",
+                         "--sync_config_json=${var.sync_config_json}", "--uc_service_credential=${var.uc_service_credential}", "--sqs_queue_url=${var.sql_queue_url}",
+                         "--aws_region=${var.aws_region}", "--loop_interval_seconds=${var.tracker_loop_seconds}"]
+      environments:
+        - environment_key: default
+          spec: { environment_version: "4", dependencies: [] }
+
+targets:
+  dev: { mode: development, default: true }
+  prod:
+    mode: production
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}

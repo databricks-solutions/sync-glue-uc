@@ -1,0 +1,41 @@
+name: release
+# Tagged releases are built in CI only: push a tag like v1.0.0 from main.
+# The release contains a source archive and its SHA-256 checksum. Lambda packages are not
+# published; build them with scripts/build_lambdas.sh (see CONFIGURATION.md).
+on:
+  push:
+    tags: ["v*.*.*"]
+permissions:
+  contents: read
+jobs:
+  security:
+    uses: ./.github/workflows/security.yml
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13" }
+      - run: pip install -r requirements-dev.txt
+      - run: cd tests && python -m pytest -q
+  release:
+    needs: [security, test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - name: Tag must be on main
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - name: Build source archive
+        run: |
+          name="sync-glue-uc-${GITHUB_REF_NAME}"
+          git archive --format=tar.gz --prefix="${name}/" -o "${name}.tar.gz" "$GITHUB_SHA"
+          sha256sum "${name}.tar.gz" > "${name}.tar.gz.sha256"
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
+            "sync-glue-uc-${GITHUB_REF_NAME}.tar.gz" "sync-glue-uc-${GITHUB_REF_NAME}.tar.gz.sha256"

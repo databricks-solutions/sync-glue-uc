@@ -1,5 +1,27 @@
-*conf*.json
+# build output and caches
+build/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!terraform.tfvars.example
+*.auto.tfvars.json
+crash.log
+# Databricks bundle
+.databricks/
+# e2e: generated inputs, credentials, results; your own inputs file
+e2e/out/
+e2e/inputs.json
+# built Lambda packages
+terraform/.zips/
+
+# editor / OS / local config
 .DS_Store
-__pycache__
 .idea/
 .env
+*conf*.json
