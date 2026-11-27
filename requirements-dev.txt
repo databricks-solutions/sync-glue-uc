@@ -5,7 +5,7 @@ moto==5.2.5
 pyparsing==3.3.3
 pytest==9.2.0
 python-dateutil==2.9.0.post0
-PyYAML==6.0.3
+PyYAML==6.0.4
 requests==2.34.2
 responses==0.26.3
 sqlglot==30.30.0
