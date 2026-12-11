@@ -1,7 +1,7 @@
 boto3==1.43.126
 botocore==1.43.126
 cryptography==50.0.2
-moto==5.2.5
+moto==5.2.7
 pyparsing==3.3.3
 pytest==9.2.0
 python-dateutil==2.9.0.post0
